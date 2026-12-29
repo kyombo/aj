@@ -1,0 +1,19 @@
+name: Build IPA
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen && xcodegen generate
+      - shell: bash
+        run: |
+          set -o pipefail
+          xcodebuild -project WebStudio.xcodeproj -target WebStudio -configuration Release -sdk iphoneos SYMROOT=$PWD/build CODE_SIGNING_ALLOWED=NO build | tee build.log
+      - if: failure()
+        run: grep 'error:' build.log | head -10 | sed 's/^/::error::/'
+      - run: mkdir Payload && cp -R build/Release-iphoneos/WebStudio.app Payload/ && zip -r WebStudio.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WebStudio-ipa
+          path: WebStudio.ipa
